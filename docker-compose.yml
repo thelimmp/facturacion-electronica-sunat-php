@@ -1,0 +1,37 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sunat-cpe-app
+    ports:
+      - "${APP_PORT:-8080}:80"
+    environment:
+      EMISOR_RUC: ${EMISOR_RUC:-20123456789}
+      EMISOR_RAZON_SOCIAL: ${EMISOR_RAZON_SOCIAL:-MI EMPRESA TECH S.A.C.}
+      EMISOR_NOMBRE_COMERCIAL: ${EMISOR_NOMBRE_COMERCIAL:-MI EMPRESA TECH}
+      EMISOR_DIRECCION: ${EMISOR_DIRECCION:-AV. EL SOL 123 - PUNO}
+      EMISOR_UBIGEO: ${EMISOR_UBIGEO:-210101}
+      EMISOR_DEPARTAMENTO: ${EMISOR_DEPARTAMENTO:-PUNO}
+      EMISOR_PROVINCIA: ${EMISOR_PROVINCIA:-PUNO}
+      EMISOR_DISTRITO: ${EMISOR_DISTRITO:-PUNO}
+      SUNAT_MODE: ${SUNAT_MODE:-simulado}
+      SUNAT_SOL_USER: ${SUNAT_SOL_USER:-MODDATOS}
+      SUNAT_SOL_PASS: ${SUNAT_SOL_PASS:-moddatos}
+      SUNAT_BETA_URL: ${SUNAT_BETA_URL:-https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService}
+      SUNAT_TIMEOUT: ${SUNAT_TIMEOUT:-20}
+      SUNAT_CERT_PATH: ${SUNAT_CERT_PATH:-storage/certs/certificado_demo.pfx}
+      SUNAT_CERT_PASS: ${SUNAT_CERT_PASS:-demo1234}
+    volumes:
+      - cpe_storage:/var/www/html/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/api/health.php || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  cpe_storage:
+    driver: local

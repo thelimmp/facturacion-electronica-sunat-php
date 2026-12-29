@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Facturación Electrónica SUNAT (UBL 2.1)</title>
+    <link rel="stylesheet" href="./assets/app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-badge">CPE</div>
+          <div>
+            <h1>Facturación Electrónica SUNAT</h1>
+            <p class="subtitle" id="emisorLabel">UBL 2.1 · Firma XMLDSig · SOAP sendBill</p>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" role="tablist">
+          <button type="button" class="nav-btn active" data-view="emitir" role="tab">Emitir Comprobante</button>
+          <button type="button" class="nav-btn" data-view="historial" role="tab">Historial y KPIs (<span id="navHistCount">0</span>)</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <span class="status-pill" id="healthPill">Conectando...</span>
+          <button type="button" class="btn-ghost btn-sm" id="themeBtn">Modo claro</button>
+        </div>
+      </header>
+
+      <main class="container">
+        <!-- VISTA 1: EMITIR -->
+        <section id="view-emitir" class="emit-grid">
+          <form id="invoiceForm" class="card stack-lg">
+            <div class="preset-bar">
+              <span class="preset-label">Ejemplos rápidos (1 clic):</span>
+              <div class="btn-group">
+                <button type="button" class="chip-btn" data-preset="factura_contado">Factura Contado (S/)</button>
+                <button type="button" class="chip-btn" data-preset="boleta_dni">Boleta DNI (S/)</button>
+                <button type="button" class="chip-btn" data-preset="factura_credito">Factura Crédito (US$, 2 cuotas)</button>
+              </div>
+            </div>
+
+            <div class="section-head">
+              <h2 class="step-heading"><span class="step-num">1</span> Datos del comprobante</h2>
+              <div class="mode-switch" role="group" aria-label="Modo de envío">
+                <button type="button" class="mode-btn active" data-mode="simulado">Simulador Local</button>
+                <button type="button" class="mode-btn" data-mode="beta">SUNAT Beta</button>
+              </div>
+            </div>
+            <div class="mode-banner" id="modeBanner">
+              <strong>Simulador Local activo:</strong> firma el XML UBL 2.1 con tu certificado real RSA y genera un CDR válido sin depender de internet.
+            </div>
+            <p class="field-hint" id="tipoHint">Factura (01): requiere RUC de 11 dígitos y serie que empiece con F (ej. F001).</p>
+
+            <div class="grid-4">
+              <label>
+                Tipo
+                <select id="tipoDoc">
+                  <option value="01">Factura (01)</option>
+                  <option value="03">Boleta (03)</option>
+                </select>
+              </label>
+              <label>
+                Serie
+                <input type="text" id="serie" value="F001" maxlength="4" required />
+              </label>
+              <label>
+                Correlativo
+                <input type="number" id="correlativo" min="1" value="1" required />
+              </label>
+              <label>
+                Fecha emisión
+                <input type="date" id="fecha" required />
+              </label>
+            </div>
+
+            <div class="grid-2">
+              <label>
+                Moneda
+                <select id="moneda">
+                  <option value="PEN">Soles (PEN)</option>
+                  <option value="USD">Dólares (USD)</option>
+                </select>
+              </label>
+              <label>
+                Forma de pago
+                <select id="formaPago">
+                  <option value="Contado">Contado</option>
+                  <option value="Credito">Crédito (con cuotas)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="divider"></div>
+            <h3 class="step-heading"><span class="step-num">2</span> Datos del cliente</h3>
+            <div class="grid-3">
+              <label>
+                Tipo doc.
+                <select id="cliTipo">
+                  <option value="6">RUC (6)</option>
+                  <option value="1">DNI (1)</option>
+                  <option value="4">CE (4)</option>
+                  <option value="0">Sin doc. (0)</option>
+                </select>
+              </label>
+              <label>
+                N° Documento
+                <input type="text" id="cliDoc" value="20601234567" maxlength="15" required />
+                <span class="field-hint ok" id="cliDocHint">✓ RUC válido (11 dígitos)</span>
+              </label>
+              <label>
+                Razón Social / Nombre
+                <input type="text" id="cliRazon" value="INVERSIONES ALTIPLANO S.A.C." required />
+              </label>
+            </div>
+            <label>
+              Dirección
+              <input type="text" id="cliDir" value="JR. LIMA 450 - PUNO" />
+            </label>
+
+            <div id="creditoPanel" class="sub-card" hidden>
+              <div class="section-head">
+                <h4>Cuotas (solo Factura a Crédito)</h4>
+                <div class="btn-group">
+                  <button type="button" class="btn-ghost btn-sm" id="splitCuotasBtn">Auto-dividir en 2 cuotas</button>
+                  <button type="button" class="btn-ghost btn-sm" id="addCuotaBtn">+ Agregar cuota</button>
+                </div>
+              </div>
+              <div id="cuotasList" class="stack-sm"></div>
+              <div class="tiny muted" id="cuotasHint"></div>
+            </div>
+
+            <div class="divider"></div>
+            <div class="section-head">
+              <h3 class="step-heading"><span class="step-num">3</span> Productos y servicios</h3>
+              <button type="button" class="btn-ghost btn-sm" id="addItemBtn">+ Agregar ítem</button>
+            </div>
+            <div id="itemsList" class="stack-sm"></div>
+
+            <button type="submit" class="btn-primary btn-lg" id="emitBtn">
+              Firmar y emitir comprobante electrónico
+            </button>
+          </form>
+
+          <!-- PANEL DERECHO: RESUMEN EN VIVO Y RESULTADO -->
+          <aside class="stack-lg">
+            <div class="card summary-card">
+              <h3>Resumen tributario en vivo</h3>
+              <div class="sum-row"><span>Op. Gravadas</span><strong id="sumGrav">S/ 0.00</strong></div>
+              <div class="sum-row"><span>Op. Exoneradas</span><strong id="sumExo">S/ 0.00</strong></div>
+              <div class="sum-row"><span>Op. Inafectas</span><strong id="sumIna">S/ 0.00</strong></div>
+              <div class="sum-row"><span>IGV (18%)</span><strong id="sumIgv">S/ 0.00</strong></div>
+              <div class="sum-row grand"><span>Total</span><strong id="sumTotal">S/ 0.00</strong></div>
+              <div class="sum-words" id="sumWords">SON: CERO CON 00/100 SOLES</div>
+              <div class="sum-chips" id="sumBreakdown"></div>
+            </div>
+
+            <div class="card pipeline-card">
+              <h3>Pipeline CPE SUNAT</h3>
+              <ol class="pipeline" id="pipelineSteps">
+                <li data-step="xml"><span>1</span><div><strong>XML UBL 2.1</strong><small>Construye la factura según estándar OASIS</small></div></li>
+                <li data-step="sign"><span>2</span><div><strong>Firma XMLDSig</strong><small>Aplica firma RSA-SHA1 y genera hash</small></div></li>
+                <li data-step="zip"><span>3</span><div><strong>Empaquetado ZIP</strong><small>Comprime el XML firmado para envío</small></div></li>
+                <li data-step="cdr"><span>4</span><div><strong>Constancia CDR</strong><small>Recibe aceptación local o de SUNAT Beta</small></div></li>
+              </ol>
+              <div id="resultBox" class="result-box" hidden></div>
+            </div>
+          </aside>
+        </section>
+
+        <!-- VISTA 2: HISTORIAL -->
+        <section id="view-historial" class="stack-lg" hidden>
+          <div class="kpi-grid">
+            <article class="card kpi"><span class="muted tiny">Total emitidos</span><strong id="kpiTotal">0</strong></article>
+            <article class="card kpi"><span class="muted tiny">Aceptados</span><strong class="text-green" id="kpiAceptados">0</strong></article>
+            <article class="card kpi"><span class="muted tiny">Facturas / Boletas</span><strong id="kpiTipos">0 / 0</strong></article>
+            <article class="card kpi"><span class="muted tiny">Facturado PEN</span><strong class="text-blue" id="kpiPen">S/ 0.00</strong></article>
+            <article class="card kpi"><span class="muted tiny">Facturado USD</span><strong class="text-blue" id="kpiUsd">US$ 0.00</strong></article>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="toolbar">
+              <input type="search" id="searchHist" placeholder="Buscar por serie, cliente o RUC..." />
+              <select id="filterTipo">
+                <option value="all">Tipo: Todos</option>
+                <option value="01">Facturas (01)</option>
+                <option value="03">Boletas (03)</option>
+              </select>
+              <select id="filterEstado">
+                <option value="all">Estado: Todos</option>
+                <option value="Aceptado">Aceptado</option>
+                <option value="Rechazado">Rechazado</option>
+                <option value="Pendiente">Pendiente</option>
+              </select>
+              <button type="button" class="btn-ghost btn-sm" id="refreshHistBtn">Actualizar</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Comprobante</th>
+                    <th>Fecha</th>
+                    <th>Cliente</th>
+                    <th class="right">Total</th>
+                    <th>Estado</th>
+                    <th class="right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="histBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+    <script src="./assets/app.js"></script>
+  </body>
+</html>

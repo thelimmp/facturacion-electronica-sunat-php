@@ -1,0 +1,22 @@
+# Environment & local secrets
+.env
+*.env.local
+
+# Generated invoices, CDRs & certificates
+storage/xml/*
+!storage/xml/.gitkeep
+storage/cdr/*
+!storage/cdr/.gitkeep
+storage/certs/*
+!storage/certs/.gitkeep
+*.pfx
+*.p12
+*.XML
+*.ZIP
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

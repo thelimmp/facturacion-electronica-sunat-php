@@ -1,12 +1,24 @@
 # Facturación Electrónica SUNAT (UBL 2.1) — PHP 8+
 
-Sistema moderno de **Facturación Electrónica para Perú (SUNAT UBL 2.1)** en **PHP 8+**, sin dependencias pesadas de terceros (usa **OpenSSL, DOMDocument, ZipArchive y cURL** nativos).
+[![CI](https://github.com/thelimmp/facturacion-electronica-sunat-php/actions/workflows/ci.yml/badge.svg)](https://github.com/thelimmp/facturacion-electronica-sunat-php/actions/workflows/ci.yml)
+![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?style=flat-square&logo=php&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+![SUNAT](https://img.shields.io/badge/SUNAT-UBL%202.1%20XMLDSig-0EA5E9?style=flat-square)
+![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-10B981?style=flat-square)
 
-Genera **Facturas (`01`) y Boletas (`03`)**, calcula impuestos (**Gravado 18% / Exonerado / Inafecto**), soporta **Contado y Crédito con cuotas**, construye el **XML UBL 2.1**, aplica **firma digital XMLDSig (RSA-SHA1)** con certificado PKCS#12 (`.pfx`), empaqueta en `.ZIP`, envía por **SOAP `sendBill` a SUNAT Beta** (o **Modo Simulador local** offline), lee el **CDR**, y renderiza el comprobante imprimible en **A4 / Ticket 80mm con Código QR oficial SUNAT**.
+Sistema de **Facturación Electrónica para Perú (SUNAT UBL 2.1)** en **PHP 8+** sin dependencias pesadas de terceros (usa **OpenSSL, DOMDocument, ZipArchive y cURL** nativos). Genera **Facturas (`01`) y Boletas (`03`)**, aplica **firma digital XMLDSig (RSA-SHA1)** con certificado `.pfx`, envía por **SOAP `sendBill` a SUNAT Beta** (o **Simulador Local** offline), lee el **CDR** y renderiza el comprobante imprimible en **A4 / Ticket 80mm con QR oficial SUNAT**.
 
----
+## Características principales
 
-## Arquitectura del Flujo CPE
+- **Validación estricta SUNAT:** RUC (11 dígitos) obligatorio en Facturas (`F001–F999`), DNI/RUC/CE en Boletas (`B001–B999`), validación de cuotas en ventas a crédito y correlativo automático por serie.
+- **Cálculo exacto sin desfase de céntimos:** Gravado (`10` — IGV 18%), Exonerado (`20`), Inafecto (`30`), soporte **PEN** y **USD** (incluida moneda dinámica en cuotas `PaymentTerms`) y monto en letras.
+- **Firma digital XMLDSig nativa:** genera automáticamente un certificado autofirmado RSA-2048 (`.pfx`) local si no existe uno configurado, firma `<ext:ExtensionContent>`, extrae `DigestValue` y verifica integridad (`XmlSigner::verify()`).
+- **Doble modo de envío:** **Simulador Local** (demos y pruebas offline) y **SUNAT Beta en vivo** (`e-beta.sunat.gob.pe`).
+- **Impresión A4 / Ticket 80mm con QR SUNAT:** formato oficial `RUC|TIPO|SERIE|CORRELATIVO|IGV|TOTAL|FECHA|TIPODOC_CLI|NRODOC_CLI|HASH|`.
+- **Seguridad reforzada:** bloqueo de *path traversal* (`Validator::isValidDocumentFilename`), escape `htmlspecialchars()` contra XSS y `.env.example` sin secretos ni certificados versionados.
+- **Interfaz moderna:** tema oscuro/claro, presets en 1 clic, totales en vivo, barra de progreso del pipeline e historial con KPIs y filtros.
+
+## Arquitectura del flujo CPE
 
 ```mermaid
 flowchart LR
@@ -24,53 +36,35 @@ flowchart LR
     CDR --> P["comprobante.php (A4 / Ticket + QR SUNAT)"]
 ```
 
----
-
-## Características Principales
-
-- **Validación estricta SUNAT:** RUC (11 dígitos) obligatorio en Facturas (`F001–F999`), DNI (8 dígitos) / RUC / CE en Boletas (`B001–B999`), validación de suma de cuotas en ventas a crédito y correlativo automático por serie.
-- **Cálculo exacto sin desfase de céntimos:** Gravado (`10` — IGV 18%), Exonerado (`20`), Inafecto (`30`), soporte **PEN** y **USD** (incluida moneda dinámica en cuotas `PaymentTerms`), y monto en letras (`AmountInWords`).
-- **Firma digital XMLDSig nativa:** genera automáticamente un certificado autofirmado RSA-2048 (`.pfx`) si no existe uno configurado, firma el `<ext:ExtensionContent>`, extrae `DigestValue` y permite verificación criptográfica (`XmlSigner::verify()`).
-- **Dos modos de envío:** **Simulador Local** (ideal para pruebas offline o demos) y **SUNAT Beta en vivo** (`e-beta.sunat.gob.pe`).
-- **Representación impresa con QR SUNAT:** vista **A4** y **Ticket 80mm** con formato oficial `RUC|TIPO|SERIE|CORRELATIVO|IGV|TOTAL|FECHA|TIPODOC_CLI|NRODOC_CLI|HASH|`.
-- **Seguridad reforzada:** cierre de *path traversal* en descargas/vista previa (`Validator::isValidDocumentFilename`), escape `htmlspecialchars()` contra XSS, `.env` sin secretos ni certificados versionados.
-- **Interfaz moderna:** tema oscuro/claro, vista previa de totales en vivo, barra de progreso del pipeline UBL → Firma → ZIP → CDR, e historial con KPIs y filtros.
-
----
-
-## Inicio Rápido
-
-### Opción 1 — Con PHP (Laragon o PHP 8.1+ local)
-
-```bash
-php -S localhost:8080
-```
-
-Abre `http://localhost:8080`. *(No necesitas configurar certificados: el sistema crea uno de prueba autofirmado en `storage/certs/certificado_demo.pfx` la primera vez que firmas.)*
-
-### Opción 2 — Con Docker Compose
-
-```bash
-cp .env.example .env   # opcional: personaliza RUC/razón social/modo
-docker compose up --build
-```
-
-Abre `http://localhost:8080`.
-
----
-
 ## Endpoints API
 
 | Método | Ruta | Descripción |
-| --- | --- | --- |
+| :--- | :--- | :--- |
 | `GET` | `/api/health.php` | Estado del sistema, versión PHP y extensiones activas |
-| `GET` | `/api/correlativo.php?tipo=01&serie=F001` | Siguiente correlativo disponible para esa serie |
+| `GET` | `/api/correlativo.php?tipo=01&serie=F001` | Siguiente correlativo disponible para la serie |
 | `POST` | `/api/procesar.php` | Valida, calcula, genera UBL 2.1, firma, comprime y envía (Simulado / Beta) |
 | `GET` | `/api/historial.php` | Listado de comprobantes emitidos y KPIs |
-| `GET` | `/api/descargar.php?tipo=xml\|zip\|cdr_xml\|cdr_zip&archivo=...` | Descarga segura (valida nombre de archivo) |
+| `GET` | `/api/descargar.php?tipo=xml\|zip\|cdr_xml\|cdr_zip&archivo=...` | Descarga segura validando nombre de archivo |
 | `GET` | `/comprobante.php?xml=...&formato=a4\|ticket` | Vista imprimible A4 / Ticket 80mm con QR SUNAT |
 
----
+## Inicio rápido
+
+### Opción 1 — PHP local (8.1+)
+
+```bash
+git clone https://github.com/thelimmp/facturacion-electronica-sunat-php.git
+cd facturacion-electronica-sunat-php
+php -S localhost:8080
+```
+
+Abre `http://localhost:8080`. *(El sistema genera automáticamente un certificado demo autofirmado en `storage/certs/certificado_demo.pfx` la primera vez que firma.)*
+
+### Opción 2 — Docker Compose
+
+```bash
+cp .env.example .env   # opcional: personaliza RUC, razón social o modo
+docker compose up --build
+```
 
 ## Pruebas y CI
 
@@ -78,21 +72,25 @@ Abre `http://localhost:8080`.
 php tests/run_tests.php
 ```
 
-Verifica cálculos IGV exactos, conversión a letras, validaciones SUNAT, bloqueo de *path traversal*, XML UBL 2.1 (`PEN`/`USD`), generación de certificado PKCS#12, firma XMLDSig + verificación criptográfica y **detección de manipulación del XML**, envío end-to-end en modo simulador e incremento de correlativos.
+Ejecuta **27 pruebas** cubriendo cálculos IGV exactos, conversión a letras, validaciones SUNAT, bloqueo de *path traversal*, XML UBL 2.1 (`PEN`/`USD`), firma XMLDSig + verificación criptográfica, detección de manipulación del XML, flujo simulador end-to-end y correlativos. GitHub Actions (`.github/workflows/ci.yml`) ejecuta toda la suite en cada push.
 
----
+## Estructura del proyecto
 
-## Correcciones Sobre la Versión Original (`cpe42`)
+```text
+facturacion-electronica-sunat-php/
+├── .github/workflows/ci.yml   # Suite de 27 pruebas PHP en CI
+├── api/                       # Endpoints REST (procesar, historial, descargar, health)
+├── assets/                    # Estilos claro/oscuro y lógica JS
+├── src/                       # Validator, Calculator, UblXmlBuilder, XmlSigner, SunatClient
+├── tests/run_tests.php        # 27 pruebas automatizadas
+├── comprobante.php            # Representación impresa A4 / Ticket 80mm + QR
+├── docker-compose.yml
+├── Dockerfile
+├── LICENSE
+└── README.md
+```
 
-- Cerrado **Path Traversal** en `generar_pdf.php` y **XSS** al renderizar datos del XML sin `htmlspecialchars()`.
-- Corregido `date('Y-m-d hh:mn')` → `date('Y-m-d H:i:s')` y manejo seguro de errores SOAP/cURL (timeouts y `libxml_use_internal_errors`).
-- Corregida moneda fija `PEN` en `PaymentTerms` cuando el comprobante está en `USD`.
-- Eliminados `display_errors=1` y stack traces crudos en respuestas JSON.
-- Reemplazado certificado `.pfx` versionado por generación automática local + `.env.example`.
-- Agregados **QR SUNAT**, **Ticket 80mm**, **Simulador Local**, **correlativo automático**, **Docker**, **tests PHP** y **CI**.
+## Autor y Licencia
 
----
-
-## Licencia
-
-MIT License — ver [LICENSE](LICENSE).
+Desarrollado por **Andersson C.** ([@thelimmp](https://github.com/thelimmp)).  
+Distribuido bajo la licencia [MIT](LICENSE).
